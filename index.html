@@ -1,0 +1,1099 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aura — Messaging</title>
+  <meta name="description" content="Aura is a beautifully designed messaging app that feels like a real product." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    /* ============================================================
+       DESIGN TOKENS — Neo-Minimal Dark Theme
+       Warm champagne-gold accent on deep charcoal + frosted glass
+       ============================================================ */
+    :root {
+      --bg-base:       #0e0f11;
+      --bg-surface:    #16181c;
+      --bg-elevated:   #1e2128;
+      --bg-hover:      #23272f;
+      --bg-active:     #2a2f3a;
+      --accent:        #c9a96e;
+      --accent-dim:    #a8844d;
+      --accent-glow:   rgba(201, 169, 110, 0.18);
+      --accent-subtle: rgba(201, 169, 110, 0.08);
+      --bubble-sent:   #c9a96e;
+      --bubble-sent-text: #0e0f11;
+      --bubble-recv:   #23272f;
+      --bubble-recv-text: #e8eaf0;
+      --text-primary:  #e8eaf0;
+      --text-secondary:#8b8fa8;
+      --text-muted:    #52566a;
+      --online:        #4ade80;
+      --away:          #facc15;
+      --offline:       #52566a;
+      --border:        rgba(255,255,255,0.06);
+      --border-focus:  rgba(201,169,110,0.4);
+      --shadow:        0 8px 32px rgba(0,0,0,0.4);
+      --radius-sm:     8px;
+      --radius-md:     14px;
+      --radius-lg:     20px;
+      --radius-xl:     28px;
+      --spring:        cubic-bezier(0.34, 1.56, 0.64, 1);
+      --ease-out:      cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    /* RESET */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%;
+      background: var(--bg-base);
+      color: var(--text-primary);
+      font-family: 'Inter', system-ui, sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      overflow: hidden;
+    }
+
+    /* Custom scrollbars */
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--bg-active); border-radius: 99px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+    /* APP SHELL */
+    #app { display: flex; height: 100vh; width: 100vw; overflow: hidden; }
+
+    /* ---- SIDEBAR ---- */
+    #sidebar {
+      width: 320px; min-width: 280px; max-width: 360px; height: 100%;
+      background: var(--bg-surface);
+      border-right: 1px solid var(--border);
+      display: flex; flex-direction: column; flex-shrink: 0;
+      transition: transform 0.35s var(--ease-out);
+      z-index: 20;
+    }
+
+    .sidebar-header { padding: 20px 16px 12px; border-bottom: 1px solid var(--border); }
+    .sidebar-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .app-brand { display: flex; align-items: center; gap: 8px; }
+    .brand-logo {
+      width: 32px; height: 32px; border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent), #e8c88a);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px; box-shadow: 0 0 12px var(--accent-glow);
+    }
+    .brand-name { font-size: 18px; font-weight: 700; letter-spacing: -0.5px; }
+
+    .icon-btn {
+      width: 32px; height: 32px; border-radius: var(--radius-sm);
+      border: none; background: var(--bg-elevated); color: var(--text-secondary);
+      cursor: pointer; display: flex; align-items: center; justify-content: center;
+      font-size: 15px; transition: all 0.2s;
+    }
+    .icon-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
+
+    /* Search bar */
+    .search-wrap { position: relative; }
+    .search-icon {
+      position: absolute; left: 10px; top: 50%; transform: translateY(-50%);
+      color: var(--text-muted); font-size: 13px; pointer-events: none;
+    }
+    #search-input {
+      width: 100%; height: 36px; background: var(--bg-elevated);
+      border: 1px solid var(--border); border-radius: var(--radius-md);
+      color: var(--text-primary); font-family: inherit; font-size: 13px;
+      padding: 0 12px 0 32px; outline: none; transition: all 0.2s;
+    }
+    #search-input::placeholder { color: var(--text-muted); }
+    #search-input:focus { border-color: var(--border-focus); background: var(--bg-hover); }
+
+    .section-label {
+      padding: 16px 16px 6px; font-size: 10px; font-weight: 600;
+      letter-spacing: 1.2px; text-transform: uppercase; color: var(--text-muted);
+    }
+
+    /* Contact list */
+    #contact-list { flex: 1; overflow-y: auto; padding: 4px 8px 8px; }
+
+    .contact-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 8px; border-radius: var(--radius-md);
+      cursor: pointer; transition: background 0.15s; position: relative;
+    }
+    .contact-item:hover { background: var(--bg-elevated); }
+    .contact-item.active { background: var(--bg-active); }
+    .contact-item.has-unread .contact-name { color: #fff; }
+    .contact-item.has-unread .contact-preview { color: var(--text-primary); font-weight: 500; }
+
+    /* Avatar */
+    .avatar { position: relative; flex-shrink: 0; }
+    .avatar-img {
+      border-radius: 50%; display: flex; align-items: center; justify-content: center;
+      font-weight: 600; letter-spacing: -0.5px;
+    }
+    .status-dot {
+      position: absolute; bottom: 1px; right: 1px;
+      width: 10px; height: 10px; border-radius: 50%;
+      border: 2px solid var(--bg-surface);
+    }
+    .status-dot.online  { background: var(--online); }
+    .status-dot.away    { background: var(--away); }
+    .status-dot.offline { background: var(--offline); }
+
+    .contact-info { flex: 1; min-width: 0; }
+    .contact-name  { font-size: 13.5px; font-weight: 600; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .contact-preview { font-size: 12px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+    .contact-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex-shrink: 0; }
+    .contact-time { font-size: 11px; color: var(--text-muted); }
+    .unread-badge {
+      background: var(--accent); color: #0e0f11; font-size: 10px; font-weight: 700;
+      min-width: 18px; height: 18px; border-radius: 99px;
+      display: flex; align-items: center; justify-content: center; padding: 0 5px;
+    }
+
+    .empty-sidebar {
+      flex: 1; display: flex; flex-direction: column; align-items: center;
+      justify-content: center; gap: 10px; color: var(--text-muted);
+      font-size: 13px; text-align: center; padding: 24px;
+    }
+
+    /* ---- MAIN AREA ---- */
+    #main { flex: 1; display: flex; flex-direction: column; height: 100%; min-width: 0; background: var(--bg-base); }
+
+    /* Chat header */
+    #chat-header {
+      height: 60px; padding: 0 16px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; gap: 12px;
+      background: var(--bg-surface); flex-shrink: 0;
+    }
+    .back-btn {
+      display: none; width: 32px; height: 32px; border-radius: var(--radius-sm);
+      border: none; background: var(--bg-elevated); color: var(--text-secondary);
+      cursor: pointer; align-items: center; justify-content: center;
+      font-size: 15px; transition: all 0.2s; flex-shrink: 0;
+    }
+    .back-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
+    .header-info { flex: 1; min-width: 0; }
+    .header-name { font-size: 14px; font-weight: 600; color: var(--text-primary); }
+    .header-status { font-size: 12px; color: var(--text-secondary); margin-top: 1px; }
+    .header-status.typing-status { color: var(--accent); }
+    .header-actions { display: flex; gap: 6px; }
+
+    /* Empty state */
+    #no-chat { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: var(--text-muted); }
+    #no-chat .big-icon { font-size: 56px; margin-bottom: 8px; }
+    #no-chat h2 { font-size: 20px; font-weight: 700; color: var(--text-secondary); }
+    #no-chat p { font-size: 14px; color: var(--text-muted); text-align: center; max-width: 280px; }
+
+    /* Message list */
+    #message-list { flex: 1; overflow-y: auto; padding: 16px 16px 8px; display: flex; flex-direction: column; gap: 3px; }
+
+    /* Date divider */
+    .date-divider { display: flex; align-items: center; gap: 10px; margin: 12px 0; }
+    .date-divider::before, .date-divider::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+    .date-divider span { font-size: 11px; color: var(--text-muted); font-weight: 500; white-space: nowrap; }
+
+    /* Message rows — spring-in animation */
+    .msg-row { display: flex; align-items: flex-end; gap: 6px; opacity: 0; animation: msgIn 0.35s var(--spring) forwards; }
+    @keyframes msgIn { from { opacity: 0; transform: translateY(12px) scale(0.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
+    .msg-row.sent { flex-direction: row-reverse; }
+
+    .msg-avatar { width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; }
+    .msg-avatar.hidden { visibility: hidden; }
+
+    .msg-group { display: flex; flex-direction: column; max-width: min(72%, 520px); }
+    .msg-row.sent .msg-group { align-items: flex-end; }
+    .msg-row.recv .msg-group { align-items: flex-start; }
+
+    /* Bubbles */
+    .bubble { padding: 9px 13px; border-radius: var(--radius-xl); position: relative; word-break: break-word; line-height: 1.55; font-size: 13.5px; cursor: default; }
+    /* Sent */
+    .sent .bubble { background: var(--bubble-sent); color: var(--bubble-sent-text); border-bottom-right-radius: 5px; }
+    .sent .bubble.is-top    { border-top-right-radius: var(--radius-xl); }
+    .sent .bubble.is-middle { border-top-right-radius: 5px; border-bottom-right-radius: 5px; }
+    .sent .bubble.is-bottom { border-top-right-radius: 5px; border-bottom-right-radius: var(--radius-xl); }
+    /* Received */
+    .recv .bubble { background: var(--bubble-recv); color: var(--bubble-recv-text); border-bottom-left-radius: 5px; }
+    .recv .bubble.is-top    { border-top-left-radius: var(--radius-xl); }
+    .recv .bubble.is-middle { border-top-left-radius: 5px; border-bottom-left-radius: 5px; }
+    .recv .bubble.is-bottom { border-top-left-radius: 5px; border-bottom-left-radius: var(--radius-xl); }
+
+    /* Message meta (time + ticks) */
+    .msg-meta { display: flex; align-items: center; gap: 4px; margin-top: 3px; padding: 0 4px; font-size: 10.5px; color: var(--text-muted); }
+    .msg-row.sent .msg-meta { flex-direction: row-reverse; }
+    .tick-icon { font-size: 11px; }
+    .tick-sent      { color: var(--text-muted); }
+    .tick-delivered { color: var(--text-secondary); }
+    .tick-read      { color: var(--accent); }
+
+    /* Emoji reactions */
+    .reaction-row { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
+    .reaction-chip { display: flex; align-items: center; gap: 3px; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 99px; padding: 2px 7px; font-size: 12px; cursor: pointer; transition: all 0.15s; }
+    .reaction-chip:hover { background: var(--bg-hover); border-color: var(--accent); }
+    .reaction-chip.mine { border-color: var(--accent-dim); background: var(--accent-subtle); }
+    .reaction-count { font-size: 11px; color: var(--text-secondary); }
+
+    /* Hover reaction trigger */
+    .reaction-trigger {
+      position: absolute; top: -8px; opacity: 0;
+      background: var(--bg-elevated); border: 1px solid var(--border);
+      border-radius: 99px; padding: 3px 7px; font-size: 13px;
+      cursor: pointer; transition: all 0.15s; display: flex; gap: 2px;
+      z-index: 5; box-shadow: var(--shadow);
+    }
+    .bubble:hover .reaction-trigger { opacity: 1; }
+    .sent .reaction-trigger { right: 8px; }
+    .recv .reaction-trigger { left: 8px; }
+    .reaction-btn { cursor: pointer; transition: transform 0.15s var(--spring); }
+    .reaction-btn:hover { transform: scale(1.3); }
+
+    /* Typing indicator */
+    #typing-indicator { display: none; align-items: center; gap: 8px; padding: 0 16px 8px; }
+    #typing-indicator.visible { display: flex; }
+    .typing-bubble { background: var(--bubble-recv); border-radius: var(--radius-xl); border-bottom-left-radius: 5px; padding: 10px 14px; display: flex; gap: 4px; align-items: center; }
+    .typing-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--text-muted); animation: typingBounce 1.2s ease-in-out infinite; }
+    .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+    .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes typingBounce { 0%, 60%, 100% { transform: translateY(0); opacity: 0.4; } 30% { transform: translateY(-5px); opacity: 1; } }
+
+    /* Input area */
+    #input-area { padding: 10px 12px 14px; background: var(--bg-surface); border-top: 1px solid var(--border); flex-shrink: 0; }
+    .input-row { display: flex; align-items: flex-end; gap: 8px; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius-xl); padding: 6px 6px 6px 14px; transition: border-color 0.2s; }
+    .input-row:focus-within { border-color: var(--border-focus); }
+    #msg-input { flex: 1; background: transparent; border: none; outline: none; color: var(--text-primary); font-family: inherit; font-size: 13.5px; line-height: 1.55; resize: none; max-height: 120px; min-height: 22px; padding: 3px 0; overflow-y: auto; }
+    #msg-input::placeholder { color: var(--text-muted); }
+
+    .emoji-toggle-btn { width: 34px; height: 34px; border-radius: 50%; border: none; background: transparent; color: var(--text-muted); cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 18px; transition: all 0.2s; flex-shrink: 0; }
+    .emoji-toggle-btn:hover { color: var(--accent); transform: scale(1.1); }
+
+    #send-btn { width: 34px; height: 34px; border-radius: 50%; border: none; background: var(--accent); color: #0e0f11; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 15px; flex-shrink: 0; transition: all 0.2s var(--spring); box-shadow: 0 2px 10px var(--accent-glow); }
+    #send-btn:hover { transform: scale(1.08); box-shadow: 0 4px 16px var(--accent-glow); }
+    #send-btn:active { transform: scale(0.95); }
+    #send-btn:disabled { opacity: 0.35; cursor: default; transform: none; box-shadow: none; }
+
+    /* Emoji panel */
+    #emoji-panel { display: none; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 10px; margin-bottom: 8px; box-shadow: var(--shadow); }
+    #emoji-panel.open { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
+    .emoji-opt { font-size: 20px; text-align: center; cursor: pointer; padding: 4px; border-radius: var(--radius-sm); transition: all 0.15s var(--spring); user-select: none; }
+    .emoji-opt:hover { background: var(--bg-hover); transform: scale(1.25); }
+
+    /* Modal */
+    #modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 100; align-items: center; justify-content: center; backdrop-filter: blur(4px); }
+    #modal-overlay.open { display: flex; }
+    .modal-box { background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius-xl); padding: 24px; min-width: 320px; max-width: 420px; width: 90%; box-shadow: var(--shadow); animation: modalIn 0.3s var(--spring); }
+    @keyframes modalIn { from { opacity: 0; transform: scale(0.92) translateY(12px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+    .modal-title { font-size: 16px; font-weight: 700; margin-bottom: 16px; }
+    .modal-contact-list { display: flex; flex-direction: column; gap: 4px; max-height: 300px; overflow-y: auto; }
+    .modal-contact-item { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: var(--radius-md); cursor: pointer; transition: background 0.15s; }
+    .modal-contact-item:hover { background: var(--bg-hover); }
+    .modal-actions { display: flex; justify-content: flex-end; margin-top: 16px; }
+    .btn-ghost { padding: 8px 16px; border-radius: var(--radius-md); border: 1px solid var(--border); background: transparent; color: var(--text-secondary); font-family: inherit; font-size: 13px; cursor: pointer; transition: all 0.15s; }
+    .btn-ghost:hover { background: var(--bg-hover); color: var(--text-primary); }
+
+    /* Toast notification */
+    #toast { position: fixed; bottom: 80px; right: 20px; background: var(--bg-elevated); border: 1px solid var(--border); color: var(--text-primary); padding: 10px 16px; border-radius: var(--radius-md); font-size: 12.5px; box-shadow: var(--shadow); z-index: 200; opacity: 0; transform: translateY(10px); transition: all 0.3s var(--ease-out); pointer-events: none; }
+    #toast.show { opacity: 1; transform: translateY(0); }
+
+    /* Mobile responsive */
+    @media (max-width: 640px) {
+      #sidebar { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; max-width: 100%; }
+      #sidebar.hidden-mobile { transform: translateX(-100%); }
+      #main { position: absolute; inset: 0; }
+      #main.hidden-mobile { transform: translateX(100%); transition: transform 0.35s var(--ease-out); }
+      #main:not(.hidden-mobile) { transform: translateX(0); transition: transform 0.35s var(--ease-out); }
+      .back-btn { display: flex !important; }
+    }
+  </style>
+</head>
+<body>
+<div id="app">
+
+  <!-- SIDEBAR -->
+  <aside id="sidebar">
+    <div class="sidebar-header">
+      <div class="sidebar-top">
+        <div class="app-brand">
+          <div class="brand-logo">&#10022;</div>
+          <span class="brand-name">Aura</span>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button class="icon-btn" id="new-chat-btn" title="New conversation">&#43;</button>
+          <button class="icon-btn" id="settings-btn" title="Settings">&#9881;</button>
+        </div>
+      </div>
+      <div class="search-wrap">
+        <span class="search-icon">&#128269;</span>
+        <input type="text" id="search-input" placeholder="Search conversations&#8230;" autocomplete="off" />
+      </div>
+    </div>
+    <div class="section-label">Messages</div>
+    <div id="contact-list"></div>
+  </aside>
+
+  <!-- MAIN -->
+  <main id="main" class="hidden-mobile">
+    <div id="chat-header">
+      <button class="back-btn" id="back-btn">&#8592;</button>
+      <div id="header-avatar-wrap" style="cursor: pointer; transition: transform 0.2s;" onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'" title="View Profile"></div>
+      <div class="header-info">
+        <div class="header-name" id="header-name">&#8212;</div>
+        <div class="header-status" id="header-status">Select a conversation</div>
+      </div>
+      <div class="header-actions">
+        <button class="icon-btn" id="search-in-chat-btn" title="Search in chat">&#128269;</button>
+        <button class="icon-btn" id="more-btn" title="More">&#8942;</button>
+      </div>
+    </div>
+
+    <div id="chat-search-bar" style="display: none; padding: 12px 16px; background: var(--bg-surface); border-bottom: 1px solid var(--border); align-items: center; gap: 8px;">
+      <input type="text" id="chat-search-input" placeholder="Search in chat..." style="flex: 1; height: 34px; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--text-primary); padding: 0 12px; outline: none; font-size: 13px;">
+      <button class="btn-ghost" id="chat-search-cancel-btn" style="padding: 6px 12px;">Cancel</button>
+    </div>
+
+    <div id="no-chat">
+      <div class="big-icon">&#128172;</div>
+      <h2>Start a conversation</h2>
+      <p>Select a contact from the sidebar or tap + to begin a new chat.</p>
+    </div>
+
+    <div id="message-list" style="display:none;"></div>
+
+    <div id="typing-indicator" style="display:none;">
+      <div class="typing-bubble">
+        <div class="typing-dot"></div>
+        <div class="typing-dot"></div>
+        <div class="typing-dot"></div>
+      </div>
+    </div>
+
+    <div id="input-area" style="display:none;">
+      <div id="emoji-panel"></div>
+      <div class="input-row">
+        <button class="emoji-toggle-btn" id="emoji-toggle-btn" title="Emoji">&#128522;</button>
+        <textarea id="msg-input" placeholder="Type a message&#8230;" rows="1"></textarea>
+        <button id="send-btn" title="Send" disabled>&#10148;</button>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Modal -->
+<div id="modal-overlay">
+  <div class="modal-box">
+    <div class="modal-title">New Conversation</div>
+    <div class="modal-contact-list" id="modal-contact-list"></div>
+    <div class="modal-actions">
+      <button class="btn-ghost" id="modal-close-btn">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- User Details Modal -->
+<div id="user-details-modal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 100; align-items: center; justify-content: center; backdrop-filter: blur(4px);">
+  <div class="modal-box" style="text-align: center;">
+    <div id="user-details-content"></div>
+    <div class="modal-actions" style="justify-content: center; margin-top: 24px;">
+      <button class="btn-ghost" id="user-details-close-btn">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Settings Modal -->
+<div id="settings-modal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 100; align-items: center; justify-content: center; backdrop-filter: blur(4px);">
+  <div class="modal-box">
+    <div class="modal-title">Settings</div>
+    <div style="display: flex; flex-direction: column; gap: 8px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; padding: 12px; background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius-md);">
+        <span style="font-size: 13.5px; font-weight: 500;">Dark Theme</span>
+        <input type="checkbox" checked style="accent-color: var(--accent);">
+      </div>
+      <div style="display: flex; justify-content: space-between; align-items: center; padding: 12px; background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius-md);">
+        <span style="font-size: 13.5px; font-weight: 500;">Notifications</span>
+        <input type="checkbox" checked style="accent-color: var(--accent);">
+      </div>
+      <div style="display: flex; justify-content: space-between; align-items: center; padding: 12px; background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius-md);">
+        <span style="font-size: 13.5px; font-weight: 500;">Read Receipts</span>
+        <input type="checkbox" checked style="accent-color: var(--accent);">
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-ghost" id="settings-close-btn">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- More Dropdown -->
+<div id="more-dropdown" style="display: none; position: absolute; right: 16px; top: 56px; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 6px; box-shadow: var(--shadow); z-index: 150; flex-direction: column; gap: 2px; min-width: 160px;">
+  <div id="more-view-contact" style="padding: 10px 12px; font-size: 13px; border-radius: var(--radius-sm); cursor: pointer; transition: background 0.15s;" onmouseover="this.style.background='var(--bg-hover)'" onmouseout="this.style.background='transparent'">View Contact</div>
+  <div id="more-clear-chat" style="padding: 10px 12px; font-size: 13px; border-radius: var(--radius-sm); cursor: pointer; transition: background 0.15s;" onmouseover="this.style.background='var(--bg-hover)'" onmouseout="this.style.background='transparent'">Clear Chat</div>
+  <div id="more-block-user" style="padding: 10px 12px; font-size: 13px; border-radius: var(--radius-sm); cursor: pointer; transition: background 0.15s; color: #ef4444;" onmouseover="this.style.background='var(--bg-hover)'" onmouseout="this.style.background='transparent'">Block User</div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+'use strict';
+
+/* ================================================================
+   DATA — Contacts and conversation seeds
+   Add more contacts here by extending ALL_CONTACTS
+   ================================================================ */
+
+const QUICK_EMOJIS = ['😀','😂','🥰','😎','🤔','😮','😭','🔥','❤️','👍','👏','🎉','✨','💯','🙌','🤯','😅','🫡','🥲','🫶','💫','⚡','🌟','🎯','🚀','💎','🌈','🍕'];
+const REACT_EMOJIS = ['❤️','😂','😮','😭','👍','🔥'];
+
+// Avatar palette: [background, text]
+const AVATAR_COLORS = [
+  ['#c9a96e','#0e0f11'], // gold
+  ['#7c6fcd','#fff'],    // lavender
+  ['#4f9cf9','#fff'],    // blue
+  ['#e87040','#fff'],    // orange
+  ['#5cc98a','#0e0f11'], // green
+  ['#d45f8c','#fff'],    // rose
+  ['#60c4c4','#0e0f11'], // teal
+  ['#a872e8','#fff'],    // purple
+];
+
+const ALL_CONTACTS = [
+  {
+    id: 'c1', name: 'Luna Reyes', status: 'online', colorIdx: 0,
+    seed: [
+      { from:'recv', text:"Hey! How's the new project going? 👀", ts: Date.now() - 86400000*2 },
+      { from:'sent', text:"It's going really well actually! Almost done with the initial prototype.", ts: Date.now() - 86400000*2 + 60000 },
+      { from:'recv', text:"That's amazing! Can't wait to see it 🙌", ts: Date.now() - 86400000*2 + 120000 },
+      { from:'sent', text:'Will share soon. Maybe tomorrow?', ts: Date.now() - 86400000 },
+      { from:'recv', text:'Perfect, no rush ✨', ts: Date.now() - 86400000 + 30000 },
+    ],
+    autoReplies: ["That's really interesting!", 'Haha yeah, exactly 😄', 'Wait, seriously? Tell me more!', 'Okay that makes a lot of sense.', 'I was just thinking the same thing ✨', "Let's catch up properly soon?", "Honestly couldn't agree more 👏", "You're so right about that.", 'Omg did that actually happen? 😮', 'Love that for you!! 🔥'],
+  },
+  {
+    id: 'c2', name: 'Kai Nakamura', status: 'away', colorIdx: 1,
+    seed: [
+      { from:'recv', text:'yo did you catch the game last night', ts: Date.now() - 3600000*5 },
+      { from:'sent', text:'Yeah!! What a finish 😭🔥', ts: Date.now() - 3600000*5 + 45000 },
+      { from:'recv', text:'insane. anyway want to grab lunch tmrw?', ts: Date.now() - 3600000*4 },
+    ],
+    autoReplies: ['bro 💀', 'no way lmaooo', 'yeah for sure', "that's actually wild", 'ok ok ok I see you', 'literally same tho', 'wait what???', 'aight bet', "nah nah you're buggin", '👀👀👀'],
+  },
+  {
+    id: 'c3', name: 'Zara Osei', status: 'online', colorIdx: 5,
+    seed: [
+      { from:'sent', text:'Hey Zara, just wanted to check — did the API docs make sense?', ts: Date.now() - 7200000 },
+      { from:'recv', text:'Yes! Very clear, thank you for putting those together.', ts: Date.now() - 7200000 + 120000 },
+      { from:'recv', text:'One quick question — is the rate limit per user or per app?', ts: Date.now() - 7200000 + 180000 },
+      { from:'sent', text:'Per user, with a burst allowance of 10 req/sec.', ts: Date.now() - 7200000 + 300000 },
+      { from:'recv', text:"Perfect. That's all I needed, thanks! 🙏", ts: Date.now() - 3600000 },
+    ],
+    autoReplies: ['Got it, thanks!', "Makes sense. I'll take a look.", 'Could you clarify that a bit more?', 'Appreciate the quick response.', "That's exactly what I was hoping to hear.", "Will follow up once I've tested this.", "Sounds good. Let's sync tomorrow.", 'Thanks, very helpful!'],
+  },
+  {
+    id: 'c4', name: 'Dev Team 🛠️', status: 'online', colorIdx: 2,
+    seed: [
+      { from:'recv', text:'Reminder: sprint review is Friday at 2pm.', ts: Date.now() - 86400000 },
+      { from:'sent', text:'On it, almost done with my tasks!', ts: Date.now() - 86400000 + 300000 },
+      { from:'recv', text:'Great. Ping me if you need anything before then.', ts: Date.now() - 3600000*3 },
+    ],
+    autoReplies: ['Acknowledged ✅', 'Will do.', "Sounds good, I'll update the ticket.", 'Can we push that to next week?', 'Already on it!', "Who's handling the deployment?", 'Tests are passing locally ✅', 'PR is up, needs review 👀'],
+  },
+  {
+    id: 'c5', name: 'Maya Chen', status: 'offline', colorIdx: 4,
+    seed: [
+      { from:'recv', text:"heyyyy haven't talked in a while!!", ts: Date.now() - 86400000*5 },
+      { from:'sent', text:'I knowww, life has been crazy. How are you??', ts: Date.now() - 86400000*5 + 60000 },
+      { from:'recv', text:'same honestly 😭 we need to catch up properly', ts: Date.now() - 86400000*5 + 90000 },
+      { from:'sent', text:"Yes! Let's plan something for next weekend?", ts: Date.now() - 86400000*5 + 150000 },
+      { from:'recv', text:"Yesss I'm free Saturday!", ts: Date.now() - 86400000*4 },
+    ],
+    autoReplies: ['omg yess!!', 'haha literally me every day 😂', 'okay we NEED to hang', 'I miss you sm 🥺', "that's so cute what", 'wait okay you have to tell me everything', 'girl 😭😭😭', "bestie you're so funny"],
+  },
+  {
+    id: 'c6', name: 'Alex Voss', status: 'away', colorIdx: 3,
+    seed: [
+      { from:'sent', text:'Still on for the call tomorrow?', ts: Date.now() - 1800000 },
+      { from:'recv', text:"Yes, 3pm works. I'll send a calendar invite.", ts: Date.now() - 1200000 },
+    ],
+    autoReplies: ['Confirmed, thanks.', "I'll review the proposal before then.", 'Can we do 4pm instead?', 'Sent the invite!', 'Looking forward to it.', "I'll bring the updated numbers."],
+  },
+];
+
+/* ================================================================
+   STATE
+   ================================================================ */
+const state = {
+  activeContactId: null,
+  conversations: {},   // { contactId: [{ id, from, text, ts, status, reactions }] }
+  unread: {},          // { contactId: count }
+  isTyping: false,
+  typingTimer: null,
+  replyTimer: null,
+  userScrolledUp: false,
+  searchQuery: '',
+};
+
+/* ================================================================
+   LOCAL STORAGE — persistence across page refreshes
+   ================================================================ */
+const LS_KEY = 'aura_v2';
+
+function saveToStorage() {
+  try { localStorage.setItem(LS_KEY, JSON.stringify({ conversations: state.conversations, unread: state.unread })); } catch(e) {}
+}
+
+function loadFromStorage() {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (raw) { const p = JSON.parse(raw); state.conversations = p.conversations || {}; state.unread = p.unread || {}; }
+  } catch(e) {}
+}
+
+// Seed initial conversations for contacts not yet in storage
+function seedConversations() {
+  ALL_CONTACTS.forEach(c => {
+    if (!state.conversations[c.id]) {
+      state.conversations[c.id] = c.seed.map((m, i) => ({
+        id: 'seed_' + c.id + '_' + i,
+        from: m.from, text: m.text, ts: m.ts,
+        status: m.from === 'sent' ? 'read' : null,
+        reactions: {},
+      }));
+      state.unread[c.id] = Math.floor(Math.random() * 3);
+    }
+  });
+}
+
+/* ================================================================
+   BROADCAST CHANNEL — genuine real-time cross-tab sync
+   ================================================================ */
+let bc = null;
+try {
+  bc = new BroadcastChannel('aura_chat');
+  bc.onmessage = (evt) => {
+    const { type, payload } = evt.data;
+    if (type === 'NEW_MESSAGE') {
+      const { contactId, msg } = payload;
+      if (!state.conversations[contactId]) state.conversations[contactId] = [];
+      if (!state.conversations[contactId].find(m => m.id === msg.id)) {
+        state.conversations[contactId].push(msg);
+        if (contactId !== state.activeContactId) state.unread[contactId] = (state.unread[contactId] || 0) + 1;
+        saveToStorage(); renderSidebar();
+        if (contactId === state.activeContactId) renderMessages();
+      }
+    }
+    if (type === 'REACTION_UPDATE') {
+      const { contactId, msgId, reactions } = payload;
+      const conv = state.conversations[contactId];
+      if (conv) { const m = conv.find(x => x.id === msgId); if (m) { m.reactions = reactions; saveToStorage(); if (contactId === state.activeContactId) renderMessages(false); } }
+    }
+  };
+} catch(e) { bc = null; }
+
+function bcBroadcast(type, payload) { if (bc) { try { bc.postMessage({ type, payload }); } catch(e) {} } }
+
+/* ================================================================
+   HELPERS
+   ================================================================ */
+function genId()    { return Date.now() + '_' + Math.random().toString(36).slice(2, 8); }
+function fmtTime(ts){ return new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }
+function fmtDate(ts){
+  const d = new Date(ts), today = new Date(), y = new Date(today);
+  y.setDate(today.getDate() - 1);
+  if (d.toDateString() === today.toDateString()) return 'Today';
+  if (d.toDateString() === y.toDateString()) return 'Yesterday';
+  return d.toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' });
+}
+function getContact(id) { return ALL_CONTACTS.find(c => c.id === id); }
+function initials(name) { return name.split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase(); }
+function escHtml(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function showToast(msg, dur = 2500) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), dur);
+}
+
+/* ================================================================
+   RENDER SIDEBAR
+   ================================================================ */
+function renderSidebar() {
+  const list = document.getElementById('contact-list');
+  const q = state.searchQuery.toLowerCase();
+  let contacts = ALL_CONTACTS.filter(c => !q || c.name.toLowerCase().includes(q));
+  contacts.sort((a, b) => {
+    const al = (state.conversations[a.id] || []).slice(-1)[0];
+    const bl = (state.conversations[b.id] || []).slice(-1)[0];
+    return (bl?.ts || 0) - (al?.ts || 0);
+  });
+  if (!contacts.length) { list.innerHTML = '<div class="empty-sidebar"><div style="font-size:32px;">&#128269;</div><span>No conversations found</span></div>'; return; }
+  list.innerHTML = '';
+  contacts.forEach(contact => {
+    const msgs = state.conversations[contact.id] || [];
+    const last = msgs[msgs.length - 1];
+    const unread = state.unread[contact.id] || 0;
+    const [bg, fg] = AVATAR_COLORS[contact.colorIdx % AVATAR_COLORS.length];
+    const item = document.createElement('div');
+    item.className = 'contact-item' + (contact.id === state.activeContactId ? ' active' : '') + (unread > 0 ? ' has-unread' : '');
+    item.dataset.id = contact.id;
+    item.innerHTML = `
+      <div class="avatar">
+        <div class="avatar-img" style="width:42px;height:42px;background:${bg};color:${fg};font-size:15px;">${initials(contact.name)}</div>
+        <div class="status-dot ${contact.status}"></div>
+      </div>
+      <div class="contact-info">
+        <div class="contact-name">${contact.name}</div>
+        <div class="contact-preview">${last ? escHtml(last.text.slice(0, 42)) : 'Start a conversation'}</div>
+      </div>
+      <div class="contact-meta">
+        <div class="contact-time">${last ? fmtTime(last.ts) : ''}</div>
+        ${unread > 0 ? `<div class="unread-badge">${unread > 9 ? '9+' : unread}</div>` : ''}
+      </div>`;
+    item.addEventListener('click', () => openConversation(contact.id));
+    list.appendChild(item);
+  });
+}
+
+/* ================================================================
+   OPEN CONVERSATION
+   ================================================================ */
+function openConversation(contactId) {
+  state.activeContactId = contactId;
+  state.unread[contactId] = 0;
+  saveToStorage();
+  const contact = getContact(contactId);
+  const [bg, fg] = AVATAR_COLORS[contact.colorIdx % AVATAR_COLORS.length];
+
+  // Header avatar
+  const hw = document.getElementById('header-avatar-wrap');
+  hw.innerHTML = `<div style="position:relative;display:inline-block;margin-right:4px;">
+    <div style="width:36px;height:36px;background:${bg};color:${fg};font-size:13px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:600;">${initials(contact.name)}</div>
+    <div class="status-dot ${contact.status}" style="border-color:var(--bg-surface);"></div>
+  </div>`;
+
+  document.getElementById('header-name').textContent = contact.name;
+  const hs = document.getElementById('header-status');
+  hs.textContent = { online: 'Online', away: 'Away — may be slow to reply', offline: 'Offline' }[contact.status] || '';
+  hs.className = 'header-status';
+
+  document.getElementById('no-chat').style.display = 'none';
+  document.getElementById('message-list').style.display = 'flex';
+  document.getElementById('input-area').style.display = 'block';
+  document.getElementById('msg-input').focus();
+
+  // Mobile: show main
+  document.getElementById('sidebar').classList.add('hidden-mobile');
+  document.getElementById('main').classList.remove('hidden-mobile');
+
+  renderSidebar();
+  renderMessages(true);
+}
+
+/* ================================================================
+   RENDER MESSAGES
+   ================================================================ */
+function renderMessages(scroll = true) {
+  let msgs = state.conversations[state.activeContactId] || [];
+  
+  // Search filter
+  const sq = (document.getElementById('chat-search-input')?.value || '').toLowerCase();
+  if (sq) msgs = msgs.filter(m => m.text.toLowerCase().includes(sq));
+
+  const list = document.getElementById('message-list');
+  const wasAtBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 60;
+  list.innerHTML = '';
+
+  if (!msgs.length) {
+    const e = document.createElement('div');
+    e.style.cssText = 'flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--text-muted);';
+    e.innerHTML = '<div style="font-size:36px;">&#128172;</div><div style="font-size:13px;">No messages yet. Say hello!</div>';
+    list.appendChild(e); return;
+  }
+
+  // Group consecutive messages from same sender
+  const groups = [];
+  let i = 0;
+  while (i < msgs.length) {
+    let j = i;
+    while (j < msgs.length && msgs[j].from === msgs[i].from) j++;
+    groups.push({ start: i, end: j - 1, from: msgs[i].from });
+    i = j;
+  }
+  const gmap = {};
+  groups.forEach(g => {
+    for (let k = g.start; k <= g.end; k++) {
+      let pos = 'solo';
+      if (g.end > g.start) { if (k === g.start) pos = 'top'; else if (k === g.end) pos = 'bottom'; else pos = 'middle'; }
+      gmap[k] = { pos, from: g.from, isLast: k === g.end };
+    }
+  });
+
+  const contact = getContact(state.activeContactId);
+  const [bg, fg] = AVATAR_COLORS[contact.colorIdx % AVATAR_COLORS.length];
+  let lastDate = null;
+
+  msgs.forEach((msg, idx) => {
+    const { pos, from, isLast } = gmap[idx];
+    const isSent = from === 'sent';
+    const msgDate = fmtDate(msg.ts);
+
+    if (msgDate !== lastDate) {
+      const div = document.createElement('div');
+      div.className = 'date-divider';
+      div.innerHTML = `<span>${msgDate}</span>`;
+      list.appendChild(div);
+      lastDate = msgDate;
+    }
+
+    const row = document.createElement('div');
+    row.className = `msg-row ${isSent ? 'sent' : 'recv'}`;
+    row.dataset.msgId = msg.id;
+    row.style.animationDelay = '0ms'; // instant on re-render
+
+    const group = document.createElement('div');
+    group.className = 'msg-group';
+
+    // Received: show avatar on last message of group
+    if (!isSent) {
+      const av = document.createElement('div');
+      av.className = `msg-avatar ${isLast ? '' : 'hidden'}`;
+      av.style.cssText = `background:${bg};color:${fg};`;
+      av.textContent = isLast ? initials(contact.name) : '';
+      row.appendChild(av);
+    }
+
+    // Bubble
+    const bubble = document.createElement('div');
+    bubble.className = `bubble${pos !== 'solo' ? ' is-' + pos : ''}`;
+    bubble.textContent = msg.text;
+
+    // Quick-react trigger (appears on hover)
+    const trigger = document.createElement('div');
+    trigger.className = 'reaction-trigger';
+    REACT_EMOJIS.forEach(emoji => {
+      const btn = document.createElement('span');
+      btn.className = 'reaction-btn'; btn.textContent = emoji;
+      btn.addEventListener('click', e => { e.stopPropagation(); toggleReaction(state.activeContactId, msg.id, emoji); });
+      trigger.appendChild(btn);
+    });
+    bubble.appendChild(trigger);
+    group.appendChild(bubble);
+
+    // Reaction chips
+    const allR = msg.reactions || {};
+    if (Object.keys(allR).length > 0) {
+      const rr = document.createElement('div');
+      rr.className = 'reaction-row';
+      Object.entries(allR).forEach(([emoji, data]) => {
+        if ((data.count || 0) === 0) return;
+        const chip = document.createElement('div');
+        chip.className = `reaction-chip${data.mine ? ' mine' : ''}`;
+        chip.innerHTML = `${emoji} <span class="reaction-count">${data.count}</span>`;
+        chip.addEventListener('click', () => toggleReaction(state.activeContactId, msg.id, emoji));
+        rr.appendChild(chip);
+      });
+      group.appendChild(rr);
+    }
+
+    // Meta (time + status ticks) on last bubble of group
+    if (isLast) {
+      const meta = document.createElement('div');
+      meta.className = 'msg-meta';
+      meta.innerHTML = `<span>${fmtTime(msg.ts)}</span>`;
+      if (isSent) {
+        const tmap = { sent: { icon: '&#10003;', cls: 'tick-sent' }, delivered: { icon: '&#10003;&#10003;', cls: 'tick-delivered' }, read: { icon: '&#10003;&#10003;', cls: 'tick-read' } };
+        const t = tmap[msg.status] || tmap.sent;
+        meta.innerHTML += `<span class="tick-icon ${t.cls}">${t.icon}</span>`;
+      }
+      group.appendChild(meta);
+    }
+
+    row.appendChild(group);
+    list.appendChild(row);
+  });
+
+  if (scroll || (!state.userScrolledUp && wasAtBottom)) {
+    requestAnimationFrame(() => { list.scrollTop = list.scrollHeight; });
+  }
+}
+
+/* ================================================================
+   SEND MESSAGE
+   ================================================================ */
+function sendMessage() {
+  const input = document.getElementById('msg-input');
+  const text = input.value.trim();
+  if (!text || !state.activeContactId) return;
+
+  const contactId = state.activeContactId;
+  const msg = { id: genId(), from: 'sent', text, ts: Date.now(), status: 'sent', reactions: {} };
+
+  if (!state.conversations[contactId]) state.conversations[contactId] = [];
+  state.conversations[contactId].push(msg);
+  saveToStorage();
+  bcBroadcast('NEW_MESSAGE', { contactId, msg });
+
+  input.value = ''; autoResizeInput();
+  document.getElementById('send-btn').disabled = true;
+  renderSidebar(); renderMessages(true);
+
+  // Animate last row
+  const list = document.getElementById('message-list');
+  const lastRow = list.lastElementChild;
+  if (lastRow && lastRow.classList.contains('msg-row')) {
+    lastRow.style.animation = 'none';
+    requestAnimationFrame(() => { lastRow.style.animation = 'msgIn 0.35s var(--spring) forwards'; });
+  }
+
+  // Status progression: sent → delivered → read
+  setTimeout(() => updateStatus(contactId, msg.id, 'delivered'), 800 + Math.random() * 400);
+  setTimeout(() => updateStatus(contactId, msg.id, 'read'), 1800 + Math.random() * 600);
+
+  scheduleReply(contactId);
+}
+
+function updateStatus(contactId, msgId, status) {
+  const conv = state.conversations[contactId]; if (!conv) return;
+  const m = conv.find(x => x.id === msgId);
+  if (m) { m.status = status; saveToStorage(); if (contactId === state.activeContactId) renderMessages(false); }
+}
+
+/* ================================================================
+   SIMULATED REPLY — typing indicator + realistic delay
+   ================================================================ */
+function scheduleReply(contactId) {
+  const contact = getContact(contactId); if (!contact) return;
+  clearTimeout(state.replyTimer); clearTimeout(state.typingTimer);
+
+  // 1.5–3.5s before "typing" starts
+  state.replyTimer = setTimeout(() => {
+    if (contactId === state.activeContactId) showTyping(true);
+    state.isTyping = true;
+    if (contactId === state.activeContactId) {
+      const hs = document.getElementById('header-status');
+      hs.textContent = 'typing\u2026'; hs.className = 'header-status typing-status';
+    }
+
+    // 1–2.5s of typing, then deliver reply
+    state.typingTimer = setTimeout(() => {
+      state.isTyping = false; showTyping(false);
+      if (contactId === state.activeContactId) {
+        const hs = document.getElementById('header-status');
+        hs.textContent = { online: 'Online', away: 'Away \u2014 may be slow to reply', offline: 'Offline' }[contact.status] || '';
+        hs.className = 'header-status';
+      }
+      const text = contact.autoReplies[Math.floor(Math.random() * contact.autoReplies.length)];
+      const reply = { id: genId(), from: 'recv', text, ts: Date.now(), status: null, reactions: {} };
+      if (!state.conversations[contactId]) state.conversations[contactId] = [];
+      state.conversations[contactId].push(reply);
+      if (contactId !== state.activeContactId) {
+        state.unread[contactId] = (state.unread[contactId] || 0) + 1;
+        showToast('&#128172; ' + contact.name + ': ' + text.slice(0, 40));
+      }
+      saveToStorage(); bcBroadcast('NEW_MESSAGE', { contactId, reply });
+      renderSidebar();
+      if (contactId === state.activeContactId) renderMessages(true);
+    }, 1000 + Math.random() * 1500);
+
+  }, 1500 + Math.random() * 2000);
+}
+
+function showTyping(visible) {
+  const indicator = document.getElementById('typing-indicator');
+  if (visible) {
+    indicator.style.display = 'flex'; indicator.classList.add('visible');
+    if (!state.userScrolledUp) { const l = document.getElementById('message-list'); requestAnimationFrame(() => { l.scrollTop = l.scrollHeight + 100; }); }
+  } else { indicator.style.display = 'none'; indicator.classList.remove('visible'); }
+}
+
+/* ================================================================
+   REACTIONS
+   ================================================================ */
+function toggleReaction(contactId, msgId, emoji) {
+  const conv = state.conversations[contactId]; if (!conv) return;
+  const msg = conv.find(m => m.id === msgId); if (!msg) return;
+  if (!msg.reactions) msg.reactions = {};
+  const r = msg.reactions[emoji] || { count: 0, mine: false };
+  if (r.mine) { r.count = Math.max(0, r.count - 1); r.mine = false; }
+  else { r.count = (r.count || 0) + 1; r.mine = true; }
+  if (r.count === 0) delete msg.reactions[emoji]; else msg.reactions[emoji] = r;
+  saveToStorage(); bcBroadcast('REACTION_UPDATE', { contactId, msgId, reactions: msg.reactions });
+  if (contactId === state.activeContactId) renderMessages(false);
+}
+
+/* ================================================================
+   EMOJI PANEL
+   ================================================================ */
+function buildEmojiPanel() {
+  const panel = document.getElementById('emoji-panel');
+  QUICK_EMOJIS.forEach(emoji => {
+    const el = document.createElement('div');
+    el.className = 'emoji-opt'; el.textContent = emoji;
+    el.addEventListener('click', () => {
+      const input = document.getElementById('msg-input');
+      const pos = input.selectionStart || input.value.length;
+      input.value = input.value.slice(0, pos) + emoji + input.value.slice(pos);
+      input.focus(); autoResizeInput(); updateSendBtn();
+    });
+    panel.appendChild(el);
+  });
+}
+
+/* ================================================================
+   INPUT HELPERS
+   ================================================================ */
+function autoResizeInput() {
+  const input = document.getElementById('msg-input');
+  input.style.height = 'auto';
+  input.style.height = Math.min(input.scrollHeight, 120) + 'px';
+}
+function updateSendBtn() {
+  document.getElementById('send-btn').disabled = document.getElementById('msg-input').value.trim().length === 0;
+}
+
+/* ================================================================
+   SCROLL TRACKING — don't yank if user is reading history
+   ================================================================ */
+function setupScrollTracking() {
+  const list = document.getElementById('message-list');
+  list.addEventListener('scroll', () => {
+    state.userScrolledUp = !(list.scrollHeight - list.scrollTop - list.clientHeight < 80);
+  });
+}
+
+/* ================================================================
+   INIT
+   ================================================================ */
+function init() {
+  loadFromStorage();
+  seedConversations();
+  buildEmojiPanel();
+  setupScrollTracking();
+  renderSidebar();
+
+  // Input
+  const input = document.getElementById('msg-input');
+  input.addEventListener('input', () => { autoResizeInput(); updateSendBtn(); });
+  input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); } });
+  document.getElementById('send-btn').addEventListener('click', sendMessage);
+
+  // Emoji panel toggle
+  const emojiBtn = document.getElementById('emoji-toggle-btn');
+  const emojiPanel = document.getElementById('emoji-panel');
+  emojiBtn.addEventListener('click', () => emojiPanel.classList.toggle('open'));
+  document.addEventListener('click', e => { if (!emojiPanel.contains(e.target) && e.target !== emojiBtn) emojiPanel.classList.remove('open'); });
+
+  // Search sidebar
+  document.getElementById('search-input').addEventListener('input', e => { state.searchQuery = e.target.value; renderSidebar(); });
+
+  // Back (mobile)
+  document.getElementById('back-btn').addEventListener('click', () => {
+    state.activeContactId = null;
+    document.getElementById('sidebar').classList.remove('hidden-mobile');
+    document.getElementById('main').classList.add('hidden-mobile');
+    document.getElementById('no-chat').style.display = 'flex';
+    document.getElementById('message-list').style.display = 'none';
+    document.getElementById('input-area').style.display = 'none';
+    showTyping(false); renderSidebar();
+  });
+
+  // New chat modal
+  const modalOverlay = document.getElementById('modal-overlay');
+  const modalList = document.getElementById('modal-contact-list');
+  document.getElementById('new-chat-btn').addEventListener('click', () => {
+    modalList.innerHTML = '';
+    ALL_CONTACTS.forEach(contact => {
+      const [bg, fg] = AVATAR_COLORS[contact.colorIdx % AVATAR_COLORS.length];
+      const item = document.createElement('div');
+      item.className = 'modal-contact-item';
+      item.innerHTML = `
+        <div style="width:36px;height:36px;background:${bg};color:${fg};font-size:13px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:600;">${initials(contact.name)}</div>
+        <div>
+          <div style="font-size:13.5px;font-weight:600;">${contact.name}</div>
+          <div style="font-size:12px;color:var(--text-muted);">${contact.status}</div>
+        </div>`;
+      item.addEventListener('click', () => { modalOverlay.classList.remove('open'); openConversation(contact.id); });
+      modalList.appendChild(item);
+    });
+    modalOverlay.classList.add('open');
+  });
+  document.getElementById('modal-close-btn').addEventListener('click', () => modalOverlay.classList.remove('open'));
+  modalOverlay.addEventListener('click', e => { if (e.target === modalOverlay) modalOverlay.classList.remove('open'); });
+
+  // Search-in-chat
+  const chatSearchBar = document.getElementById('chat-search-bar');
+  const chatSearchInput = document.getElementById('chat-search-input');
+  document.getElementById('search-in-chat-btn').addEventListener('click', () => {
+    if (!state.activeContactId) return;
+    chatSearchBar.style.display = chatSearchBar.style.display === 'flex' ? 'none' : 'flex';
+    if (chatSearchBar.style.display === 'flex') chatSearchInput.focus();
+    else { chatSearchInput.value = ''; renderMessages(true); }
+  });
+  document.getElementById('chat-search-cancel-btn').addEventListener('click', () => {
+    chatSearchBar.style.display = 'none'; chatSearchInput.value = ''; renderMessages(true);
+  });
+  chatSearchInput.addEventListener('input', () => renderMessages(true));
+
+  // Settings Modal
+  const settingsModal = document.getElementById('settings-modal');
+  document.getElementById('settings-btn').addEventListener('click', () => { settingsModal.style.display = 'flex'; });
+  document.getElementById('settings-close-btn').addEventListener('click', () => { settingsModal.style.display = 'none'; });
+  settingsModal.addEventListener('click', e => { if (e.target === settingsModal) settingsModal.style.display = 'none'; });
+
+  // More Dropdown
+  const moreDropdown = document.getElementById('more-dropdown');
+  document.getElementById('more-btn').addEventListener('click', (e) => {
+    if (!state.activeContactId) return;
+    e.stopPropagation();
+    moreDropdown.style.display = moreDropdown.style.display === 'flex' ? 'none' : 'flex';
+  });
+  document.addEventListener('click', () => { moreDropdown.style.display = 'none'; });
+
+  document.getElementById('more-view-contact').addEventListener('click', () => {
+    document.getElementById('header-avatar-wrap').click();
+  });
+  document.getElementById('more-clear-chat').addEventListener('click', () => {
+    if (state.activeContactId) {
+      state.conversations[state.activeContactId] = [];
+      saveToStorage(); renderMessages(true); renderSidebar();
+      showToast('Chat cleared');
+    }
+  });
+  document.getElementById('more-block-user').addEventListener('click', () => {
+    showToast('User blocked');
+  });
+
+  // User details modal
+  const userDetailsModal = document.getElementById('user-details-modal');
+  document.getElementById('header-avatar-wrap').addEventListener('click', () => {
+    if (!state.activeContactId) return;
+    const contact = getContact(state.activeContactId);
+    const [bg, fg] = AVATAR_COLORS[contact.colorIdx % AVATAR_COLORS.length];
+    document.getElementById('user-details-content').innerHTML = `
+      <div style="width:80px;height:80px;background:${bg};color:${fg};font-size:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:600;margin: 0 auto 16px;">${initials(contact.name)}</div>
+      <div style="font-size:20px;font-weight:700;margin-bottom:4px;">${contact.name}</div>
+      <div style="font-size:14px;color:var(--text-muted);margin-bottom:16px;">Status: ${contact.status.charAt(0).toUpperCase() + contact.status.slice(1)}</div>
+      <div style="font-size:13px;color:var(--text-secondary);background:var(--bg-hover);padding:12px;border-radius:var(--radius-md);">Contact ID: ${contact.id}</div>
+    `;
+    userDetailsModal.style.display = 'flex';
+  });
+  document.getElementById('user-details-close-btn').addEventListener('click', () => userDetailsModal.style.display = 'none');
+  userDetailsModal.addEventListener('click', e => { if (e.target === userDetailsModal) userDetailsModal.style.display = 'none'; });
+
+  // Escape closes panels
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { emojiPanel.classList.remove('open'); modalOverlay.classList.remove('open'); userDetailsModal.style.display = 'none'; settingsModal.style.display = 'none'; moreDropdown.style.display = 'none'; } });
+
+  // Simulate random status changes every 15s (for realism)
+  setInterval(() => {
+    if (Math.random() < 0.2) {
+      const c = ALL_CONTACTS[Math.floor(Math.random() * ALL_CONTACTS.length)];
+      c.status = ['online','away','offline'][Math.floor(Math.random() * 3)];
+      renderSidebar();
+    }
+  }, 15000);
+}
+
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
